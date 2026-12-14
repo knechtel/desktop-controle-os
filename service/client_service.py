@@ -1,85 +1,54 @@
-import requests
+from database import get_connection
 from model.client import Client
-from model.equipment import Equipment
-def is_iterable(obj):
-    try:
-        iter(obj)
-        return True
-    except TypeError:
-        return False
+from service.equipment_service import row_to_equipment
+
+
+def _row_to_client(row):
+    client = Client()
+    client.id = row['id']
+    client.name = row['name']
+    client.cpf = row['cpf']
+    client.email = row['email']
+    client.endereco = row['address']
+    client.telefone = row['phone']
+    return client
+
 
 def client_find_all():
-    list_client = []
-    x = requests.get('http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/client-findAll')
-    data = x.json()
-    
-    for index in  data:
-        client = Client()
-        client.id = index["id"]
-        client.name = index["name"]
-        client.cpf = index["cpf"]
-        client.email = index["email"]
-        client.endereco = index["address"]
-        client.telefone = index["phone"]
-        if(is_iterable(index["equipments"])):
-            for e1 in  index["equipments"]:
-                equipment = Equipment()
-                equipment.id = e1["id"]
-                equipment.model = e1["model"]
-                equipment.serial = e1["serial"]
-                equipment.brand =  e1["brand"]
-                equipment.price =  e1["price"]
-                equipment.pronto = e1["pronto"]
-                equipment.autorizado = e1["autorizado"]
-                equipment.entryDate =e1["entryDate"]
-                equipment.defectForRepair = e1["defectForRepair"]
-                equipment.departureDate = e1["departureDate"]
-                equipment.obs = e1["obs"]
-                equipment.devolucao = e1["devolucao"]
-                equipment.entregue = e1["entregue"]
-                equipment.garantia = e1["garantia"]
-                equipment.departureEquipmentWarranty = e1["departureEquipmentWarranty"]
-                equipment.entryEquipmentWarranty = e1["entryEquipmentWarranty"]
-                equipment.description = e1["description"]
-                client.list_equipments.append(equipment)
-        list_client.append(client)
-        #print(client.list_equipments)
-    
-    return list_client
+    with get_connection() as conn:
+        clients = [_row_to_client(r) for r in conn.execute('SELECT * FROM clients ORDER BY id')]
+        by_id = {c.id: c for c in clients}
+        for row in conn.execute('SELECT * FROM equipments ORDER BY id'):
+            client = by_id.get(row['id_client'])
+            if client is not None:
+                client.list_equipments.append(row_to_equipment(row))
+    return clients
+
 
 def client_find_by_id(id):
-    url = 'http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/client-findById'
-    myobj = {'id': id}
-    x = requests.post(url, json = myobj)
-    data = x.json()
-    print(data)
-    return data
-#client_find_by_id(2)
+    with get_connection() as conn:
+        row = conn.execute('SELECT * FROM clients WHERE id = ?', (int(id),)).fetchone()
+        if row is None:
+            return None
+        client = _row_to_client(row)
+        for e in conn.execute('SELECT * FROM equipments WHERE id_client = ? ORDER BY id', (client.id,)):
+            client.list_equipments.append(row_to_equipment(e))
+    return client
+
 
 def client_update(client):
-    url = 'http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/client-update'
-    myobj = {'id': client.id, 'name':client.name,
-             'email':client.email,
-             'cpf':client.cpf,
-             'phone':client.telefone,
-             'address':client.endereco
-         }
-    x = requests.post(url, json = myobj)
-  
-    print('teste = ',x)
-    return x
+    with get_connection() as conn:
+        conn.execute(
+            'UPDATE clients SET name = ?, email = ?, cpf = ?, phone = ?, address = ? WHERE id = ?',
+            (client.name, client.email, client.cpf, client.telefone, client.endereco, int(client.id)),
+        )
+    return True
+
 
 def client_create(client):
-    url = 'http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/client-create'
-    myobj = { 'name':client.name,
-             'email':client.email,
-             'cpf':client.cpf,
-             'phone':client.telefone,
-             'address': client.endereco
-    }
-    x = requests.post(url, json = myobj)
-  
-    print('teste = ',x)
-    return x.json().get('id')
-
-client_find_all()
+    with get_connection() as conn:
+        cur = conn.execute(
+            'INSERT INTO clients (name, email, cpf, phone, address) VALUES (?, ?, ?, ?, ?)',
+            (client.name, client.email, client.cpf, client.telefone, client.endereco),
+        )
+        return cur.lastrowid

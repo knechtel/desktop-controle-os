@@ -1,11 +1,10 @@
-import requests
+from database import get_connection, hash_password
 
-def user_find(login,password):
-    url = 'http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/user-find'
-    myobj = {'login': login, 'password':password}
-    x = requests.post(url, json = myobj)
 
-    try:
-        return x.json()
-    except:
-        return None
+def user_find(login, password):
+    with get_connection() as conn:
+        row = conn.execute(
+            'SELECT id, login FROM users WHERE login = ? AND password = ?',
+            (login, hash_password(password)),
+        ).fetchone()
+    return dict(row) if row else None
