@@ -8,7 +8,10 @@ python main.py
 
 
 
-o Front-end esta apontando para AWS amazon.
+O app usa um banco de dados SQLite local: `controle_os.db`, na pasta do projeto.
+O arquivo e as tabelas (`users`, `clients`, `equipments`) são criados automaticamente na primeira execução (ver `database.py`).
+
+Usuário padrão criado na primeira execução: login `admin`, senha `admin`.
 
 
 o front-end react-native tem máscara para moeda este app trata moeda com 0.00 "." ao invés de virgula.
