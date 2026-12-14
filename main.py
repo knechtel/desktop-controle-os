@@ -7,6 +7,7 @@ from model.client import Client
 from model.equipment import Equipment
 from service.client_service import client_find_all, client_update, client_create
 from service.equipment_service import equipment_update, equipment_create
+from service.print_service import print_os
 
 itemAutorizado = None
 client_clone = Client()
@@ -108,9 +109,10 @@ def get_sate_pronto():
 		return False
 
 def imprimir_os():
-	id = str(client_clone.id)
-	address = "http://ec2-52-67-56-229.sa-east-1.compute.amazonaws.com:8080/download?id="+id
-	webbrowser.open(address)
+	if client_clone.id is None:
+		messagebox.showwarning('Aviso!', 'Selecione uma OS para imprimir.')
+		return
+	print_os(client_clone.id)
 
 def novo_os():
 	clear_fields()
